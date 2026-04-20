@@ -1,0 +1,47 @@
+{
+    "date": "2026-04-20",
+    "total_persons": 18,
+    "senior_persons": 12,
+    "junior_persons": 6,
+    "total_vendors": 5,
+    "total_collect_h": 42.7,
+    "total_qc_h": 16.3,
+    "overall_qc_rate": 81.4,
+    "vendors": [
+      {
+        "vendor": "聚航",
+        "count": 5,
+        "total_collect_h": 12.8,
+        "total_qc_h": 4.9,
+        "qc_rate": 84.3
+      },
+      {
+        "vendor": "梵科云",
+        "count": 4,
+        "total_collect_h": 10.6,
+        "total_qc_h": 3.8,
+        "qc_rate": 79.1
+      },
+      {
+        "vendor": "嘉创",
+        "count": 3,
+        "total_collect_h": 8.7,
+        "total_qc_h": 3.2,
+        "qc_rate": 82.0
+      },
+      {
+        "vendor": "山西BY",
+        "count": 3,
+        "total_collect_h": 6.1,
+        "total_qc_h": 2.6,
+        "qc_rate": 78.4
+      },
+      {
+        "vendor": "慧用工",
+        "count": 3,
+        "total_collect_h": 4.5,
+        "total_qc_h": 1.8,
+        "qc_rate": 80.0
+      }
+    ]
+  }
