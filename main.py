@@ -21,6 +21,7 @@ except ImportError:
       ollama = None
 
 
+  # 尽量绕开系统代理；如果 Clash 开了 TUN/全局接管，系统路由仍可能影响访问
 os.environ["HTTP_PROXY"] = ""
 os.environ["HTTPS_PROXY"] = ""
 os.environ["http_proxy"] = ""
@@ -64,7 +65,11 @@ def is_placeholder_webhook(value):
       if not value:
           return True
       lower = value.lower()
-      return ("你的真实hook" in value) or ("你的机器人hook" in value) or ("your" in lower and "hook" in lower)
+      return (
+          "你的真实hook" in value
+          or "你的机器人hook" in value
+          or ("your" in lower and "hook" in lower)
+      )
 
 
 def request_with_retry(session, method, url, retries, **kwargs):
@@ -288,6 +293,7 @@ def main():
       parser.add_argument("--no-yesterday", action="store_true", help="不拉昨日数据")
       parser.add_argument("--top-n", type=int, default=TOP_VENDOR_COUNT, help="供应商榜单数量")
       parser.add_argument("--sample-file", default="", help="使用本地 sample json 替代线上接口")
+      parser.add_argument("--fallback-sample", default="", help="真实接口失败时回退使用的本地 sample json 文件")
       args = parser.parse_args()
 
       target_day = date.fromisoformat(args.date)
@@ -295,32 +301,55 @@ def main():
 
       session = build_session()
 
+      today_data = None
+      yesterday_data = None
+      data_source = ""
+
       if args.sample_file:
           print("1. 使用本地 sample 数据: %s" % args.sample_file)
           today_data = load_sample_data(args.sample_file)
           yesterday_data = None
+          data_source = "sample"
           print("2. 已跳过看板登录和线上接口")
       else:
           print("1. 登录看板: %s" % KANBAN_URL)
-          login_kanban(session)
+          try:
+              login_kanban(session)
 
-          print("2. 拉取 %s 数据" % target_day.isoformat())
-          today_data = get_collectors_data(session, target_day.isoformat())
+              print("2. 拉取 %s 数据" % target_day.isoformat())
+              today_data = get_collectors_data(session, target_day.isoformat())
+              data_source = "kanban"
 
-          yesterday_data = None
-          if not args.no_yesterday:
-              print("3. 拉取 %s 数据" % yesterday.isoformat())
-              try:
-                  yesterday_data = get_collectors_data(session, yesterday.isoformat())
-              except Exception as exc:
-                  print("   昨日数据拉取失败，跳过昨日对比：%s" % exc)
-          else:
-              print("3. 已跳过昨日数据")
+              if not args.no_yesterday:
+                  print("3. 拉取 %s 数据" % yesterday.isoformat())
+                  try:
+                      yesterday_data = get_collectors_data(session, yesterday.isoformat())
+                  except Exception as exc:
+                      print("   昨日数据拉取失败，跳过昨日对比：%s" % exc)
+              else:
+                  print("3. 已跳过昨日数据")
 
-      print("4. 生成结构化摘要")
+          except Exception as exc:
+              print("   真实看板数据获取失败：%s" % exc)
+
+              if args.fallback_sample:
+                  print("   回退到本地 sample 数据: %s" % args.fallback_sample)
+                  today_data = load_sample_data(args.fallback_sample)
+                  yesterday_data = None
+                  data_source = "fallback-sample"
+              else:
+                  raise
+
+      print("4. 当前数据来源: %s" % data_source)
+      print("5. 生成结构化摘要")
       summary = build_summary(today_data, yesterday_data, args.top_n)
 
-      print("5. 生成群消息")
+      if data_source == "fallback-sample":
+          summary["date"] = "%s（回退数据）" % summary["date"]
+      elif data_source == "sample":
+          summary["date"] = "%s（测试数据）" % summary["date"]
+
+      print("6. 生成群消息")
       if args.skip_llm:
           message = build_fallback_message(summary)
       else:
@@ -338,7 +367,7 @@ def main():
           print("dry-run 模式，不发送到群。")
           return
 
-      print("6. 发送到飞书群")
+      print("7. 发送到飞书群")
       send_to_feishu(session, message)
       print("发送成功。")
 
