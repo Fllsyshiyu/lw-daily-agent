@@ -33,6 +33,15 @@ def send_to_feishu(session, text):
       resp.raise_for_status()
 
       data = resp.json()
-      if data.get("code", 0) != 0:
-          raise RuntimeError(f"飞书发送失败：{data}")
-      return data
+
+      # 飞书返回 code=0 才算成功
+      if data.get("code", 0) == 0:
+          return data
+
+      code = data.get("code")
+      msg = data.get("msg", "")
+
+      if code == 1232:
+          raise RuntimeError(f"飞书 webhook 触发限流，请稍后重试。原始返回：{data}")
+
+      raise RuntimeError(f"飞书发送失败：{data}")

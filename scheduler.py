@@ -20,15 +20,32 @@ def maybe_send(session, message, dry_run=False, confirm_send=False, tag="task"):
 
       if dry_run:
           print(f"[{tag}] dry-run 模式，不发送到飞书群。")
-          return
+          return {
+              "sent": False,
+              "reason": "dry-run",
+          }
 
       if not confirm_send:
           print(f"[{tag}] 未提供 --confirm-send，为防止误发，本次不发送。")
-          return
+          return {
+              "sent": False,
+              "reason": "confirm-send-missing",
+          }
 
       print(f"[{tag}] 开始发送到飞书群")
-      send_to_feishu(session, message)
-      print(f"[{tag}] 发送成功")
+      try:
+          send_to_feishu(session, message)
+          print(f"[{tag}] 发送成功")
+          return {
+              "sent": True,
+              "reason": "ok",
+          }
+      except Exception as exc:
+          print(f"[{tag}] 发送失败：{exc}")
+          return {
+              "sent": False,
+              "reason": str(exc),
+          }
 
 
 def load_scheduler_daily_data(target_day, prev_day, sample_file=""):
@@ -84,13 +101,15 @@ def send_daily_report(dry_run=False, confirm_send=False, sample_file=""):
       message = build_fallback_message(summary)
       save_message(f"daily_message_{target_day.isoformat()}", message)
 
-      maybe_send(
+      result = maybe_send(
           session=session,
           message=message,
           dry_run=dry_run,
           confirm_send=confirm_send,
           tag="daily",
       )
+
+      print(f"[daily] 任务结束，发送状态：{result}")
 
 
 def send_midday_report(dry_run=False, confirm_send=False, sample_file=""):
@@ -141,13 +160,15 @@ def send_midday_report(dry_run=False, confirm_send=False, sample_file=""):
       message = "\n".join(lines)
       save_message(f"midday_message_{target_day.isoformat()}", message)
 
-      maybe_send(
+      result = maybe_send(
           session=session,
           message=message,
           dry_run=dry_run,
           confirm_send=confirm_send,
           tag="midday",
       )
+
+      print(f"[midday] 任务结束，发送状态：{result}")
 
 
 def send_batch_status_reminder(batch_date_str, dry_run=False, confirm_send=False):
@@ -162,13 +183,15 @@ def send_batch_status_reminder(batch_date_str, dry_run=False, confirm_send=False
       message = format_batch_status_reply(batch_status)
       save_message(f"batch_message_{batch_date_str}", message)
 
-      maybe_send(
+      result = maybe_send(
           session=session,
           message=message,
           dry_run=dry_run,
           confirm_send=confirm_send,
           tag="batch",
       )
+
+      print(f"[batch] 任务结束，发送状态：{result}")
 
 
 if __name__ == "__main__":
